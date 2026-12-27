@@ -12014,7 +12014,7 @@
     "win_rate": 0.2097
   },
   "producer": "scripts/generate_track_b_paper_numbers.py",
-  "producer_sha256": "e15b708eab6498cb4b86eaaa2ca56c8c2addb2c7862902b2130c7ff5f15565af",
+  "producer_sha256": "5e7c629af85eaf6d439f4fc9f1565421bc079d36feb0ba3852f654f84eb37b8a",
   "schema_version": 3,
   "theorem1_bound_curve": {
     "datasets": {

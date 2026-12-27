@@ -20,6 +20,7 @@ import hashlib
 import json
 import math
 import statistics
+import sys
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -59,6 +60,51 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def first_json_differences(
+    expected: Any, actual: Any, path: str = "$", limit: int = 5
+) -> list[str]:
+    """Return a few stable JSON paths whose values differ."""
+    if type(expected) is not type(actual):
+        return [f"{path}: committed {expected!r}, recomputed {actual!r}"]
+    if isinstance(expected, dict):
+        differences: list[str] = []
+        for key in sorted(expected.keys() | actual.keys()):
+            child = f"{path}.{key}"
+            if key not in expected:
+                differences.append(f"{child}: missing from committed output")
+            elif key not in actual:
+                differences.append(f"{child}: missing from recomputed output")
+            else:
+                differences.extend(
+                    first_json_differences(
+                        expected[key], actual[key], child, limit - len(differences)
+                    )
+                )
+            if len(differences) >= limit:
+                return differences[:limit]
+        return differences
+    if isinstance(expected, list):
+        differences = []
+        for index in range(max(len(expected), len(actual))):
+            child = f"{path}[{index}]"
+            if index >= len(expected):
+                differences.append(f"{child}: missing from committed output")
+            elif index >= len(actual):
+                differences.append(f"{child}: missing from recomputed output")
+            else:
+                differences.extend(
+                    first_json_differences(
+                        expected[index], actual[index], child, limit - len(differences)
+                    )
+                )
+            if len(differences) >= limit:
+                return differences[:limit]
+        return differences
+    if expected != actual:
+        return [f"{path}: committed {expected!r}, recomputed {actual!r}"]
+    return []
 
 
 def summary(values: Iterable[float]) -> dict[str, float | int]:
@@ -670,12 +716,36 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="validate artifacts without writing")
     args = parser.parse_args()
     result = build(args.results_root.resolve())
+    serialized = json.dumps(result, indent=2, sort_keys=True) + "\n"
     if not args.check:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
+        args.output.write_text(serialized)
         print(f"[track-b-numbers] wrote {args.output}")
     else:
+        try:
+            committed_text = args.output.read_text()
+        except OSError as error:
+            print(
+                f"[track-b-numbers] cannot read {args.output}: {error}; "
+                "first differing JSON path: $",
+                file=sys.stderr,
+            )
+            return 1
+        if committed_text != serialized:
+            try:
+                committed = json.loads(committed_text)
+            except json.JSONDecodeError as error:
+                differences = [f"$ (committed output is invalid JSON: {error})"]
+            else:
+                differences = first_json_differences(committed, result)
+                if not differences:
+                    differences = ["$ (serialized JSON differs although parsed values are equal)"]
+            print(f"[track-b-numbers] {args.output} differs from recomputed numbers:", file=sys.stderr)
+            for difference in differences:
+                print(f"  {difference}", file=sys.stderr)
+            return 1
         print("[track-b-numbers] all calibration, factorial, paired-statistics, and delivered-value assertions passed")
+        print(f"[track-b-numbers] {args.output} matches the recomputed numbers")
     return 0
 
 
