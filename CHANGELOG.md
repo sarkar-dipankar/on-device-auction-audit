@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- README covers SHA256SUMS, Windows setup and which files the generators overwrite (#5).
 - Recorded experiment artifacts for *When Privacy Moves ML-Mediated Decisions On
   Device*: primary and iPinYou-parameterized runs, controller comparisons,
   pressure/visible-balance experiments and the bursty/heterogeneous robustness sweep.
