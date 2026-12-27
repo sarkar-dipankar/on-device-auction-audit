@@ -34,11 +34,12 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 python scripts/generate_track_b_paper_numbers.py
+python scripts/generate_track_b_paper_numbers.py --check
 python scripts/generate_track_b_revision_numbers.py
 python scripts/test_track_b_analysis.py
 ```
 
-The generators validate their input invariants before writing JSON summaries under `results/`. Replaying the simulations requires the withheld simulator source; it is separate from replaying these offline summaries.
+The generators validate their input invariants before writing JSON summaries under `results/`. The paper-numbers `--check` command also compares the recomputed, writer-formatted JSON with the selected output file and reports differing JSON paths. Replaying the simulations requires the withheld simulator source; it is separate from replaying these offline summaries.
 
 ## Data provenance and terms
 

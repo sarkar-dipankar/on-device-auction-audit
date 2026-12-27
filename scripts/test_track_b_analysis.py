@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,6 +22,42 @@ SPEC.loader.exec_module(MODULE)
 
 
 class TrackBAnalysisTest(unittest.TestCase):
+    def test_check_reports_changed_committed_json_path(self) -> None:
+        committed = ROOT / "results/track_b_paper_numbers.json"
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary_output = Path(temporary_directory) / committed.name
+            shutil.copy2(committed, temporary_output)
+            changed = json.loads(temporary_output.read_text())
+            changed_value = changed["datasets"]["track_b_ipinyou"]["calibration_audit"][
+                "primary_critical_bid_reserve_100_frozen"
+            ]["aggregate_pilot_spend_cents_by_seed"]["ci95_halfwidth"]
+            changed["datasets"]["track_b_ipinyou"]["calibration_audit"][
+                "primary_critical_bid_reserve_100_frozen"
+            ]["aggregate_pilot_spend_cents_by_seed"]["ci95_halfwidth"] = changed_value + 1
+            temporary_output.write_text(json.dumps(changed, indent=2, sort_keys=True) + "\n")
+
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/generate_track_b_paper_numbers.py"),
+                    "--check",
+                    "--output",
+                    str(temporary_output),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertEqual(completed.returncode, 1, completed.stdout + completed.stderr)
+        self.assertIn(
+            "$.datasets.track_b_ipinyou.calibration_audit."
+            "primary_critical_bid_reserve_100_frozen.aggregate_pilot_spend_cents_by_seed."
+            "ci95_halfwidth",
+            completed.stderr,
+        )
+
     def test_all_replicate_delivered_value_identities_and_inequalities(self) -> None:
         for dataset in MODULE.DATASETS:
             rows = MODULE.read_jsonl(ROOT / "results" / dataset / "replicates.jsonl")
